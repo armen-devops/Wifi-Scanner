@@ -1,10 +1,25 @@
-venv/
-.vscode
+# Byte-compiled / cache
 __pycache__/
-core/__pycache__
-core/__init__.py
-ui/__pycache__
-ui/__init__.py
-utils/__pycache__
-utils/__init__.py
 *.py[cod]
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE / editor
+.vscode/
+.idea/
+
+# Environment & secrets
+.env
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
