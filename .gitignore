@@ -1,0 +1,10 @@
+venv/
+.vscode
+__pycache__/
+core/__pycache__
+core/__init__.py
+ui/__pycache__
+ui/__init__.py
+utils/__pycache__
+utils/__init__.py
+*.py[cod]
