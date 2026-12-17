@@ -2,6 +2,11 @@
 
 A CustomTkinter desktop application that displays nearby Wi-Fi networks using NetworkManager's `nmcli`.
 
+## 📸 Screenshots
+
+### Main Dashboard
+![NETSCOPE Wi-Fi Scanner](screenshot/NETSCOPE-Wi‑Fi-Scanner-Dashboard.png)
+
 ## Features
 
 - Periodically scans nearby visible Wi-Fi networks.
