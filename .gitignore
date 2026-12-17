@@ -1,6 +1,8 @@
 # Byte-compiled / cache
 __pycache__/
+**/__pycache__/
 *.py[cod]
+**/__init__.py
 
 # Virtual environments
 venv/
