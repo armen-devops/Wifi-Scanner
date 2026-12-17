@@ -1,4 +1,4 @@
-# NetScope — Wi-Fi Scanner for Ubuntu
+# NetScope — Wi-Fi Scanner for Linux
 
 A CustomTkinter desktop application that displays nearby Wi-Fi networks using NetworkManager's `nmcli`.
 
