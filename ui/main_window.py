@@ -1,6 +1,5 @@
 import threading
 import queue
-import time
 from datetime import datetime
 from tkinter import filedialog, messagebox
 
@@ -21,25 +20,24 @@ class WiFiScannerApp(ctk.CTk):
         self.title("Wi-Fi Scanner")
         self.geometry("1120x760")
         self.minsize(900, 620)
-        self.configure(fg_color=("#f4f6fa", "#17191f"))
+        self.configure(fg_color=("#f4f6fa", "#0b0d10"))
 
         self.networks = []
-        self.filtered = []
         self.previous_ssids = set()
         self.scan_queue = queue.Queue()
         self.scanning = False
         self.auto_refresh = True
         self.refresh_seconds = 8
         self.last_scan_time = None
-        self.signal_history = {}
         self.sort_mode = "Signal"
+        self.current_view = "scanner"
         self.search_var = ctk.StringVar()
         self.band_var = ctk.StringVar(value="All bands")
         self.security_var = ctk.StringVar(value="All security")
         self.theme_var = ctk.StringVar(value="Dark")
 
         self._build_ui()
-        self.after(250, self._process_queue)
+        self.after(150, self._process_queue)
         self.after(1000, self._auto_refresh_tick)
         self.start_scan(rescan=True)
 
@@ -54,12 +52,16 @@ class WiFiScannerApp(ctk.CTk):
             anchor="w", padx=22, pady=(26, 4))
         ctk.CTkLabel(sidebar, text="WIRELESS ANALYSIS", text_color="gray",
                      font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=24, pady=(0, 28))
+        
         self.nav_scan = ctk.CTkButton(sidebar, text="⌁   Live scanner", anchor="w",
                                       command=self.show_scanner)
         self.nav_scan.pack(fill="x", padx=14, pady=5)
-        ctk.CTkButton(sidebar, text="◷   Scan history", anchor="w",
-                      fg_color="transparent", text_color=("gray20", "gray85"),
-                      command=self.show_history).pack(fill="x", padx=14, pady=5)
+        
+        self.nav_history = ctk.CTkButton(sidebar, text="◷   Scan history", anchor="w",
+                                         fg_color="transparent", text_color=("gray20", "gray85"),
+                                         command=self.show_history)
+        self.nav_history.pack(fill="x", padx=14, pady=5)
+
         ctk.CTkLabel(sidebar, text="PREFERENCES", text_color="gray",
                      font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=24, pady=(34, 8))
         ctk.CTkLabel(sidebar, text="Appearance", anchor="w").pack(fill="x", padx=22)
@@ -76,7 +78,7 @@ class WiFiScannerApp(ctk.CTk):
             command=self.change_interval)
         self.interval_menu.set("8 sec")
         self.interval_menu.pack(fill="x", padx=18, pady=6)
-        ctk.CTkLabel(sidebar, text="Local scan only\nNo password auditing or connection attempts.",
+        ctk.CTkLabel(sidebar, text="Optimized async scanner\nNon-blocking updates & caching.",
                      text_color="gray", justify="left", wraplength=175).pack(
             side="bottom", anchor="w", padx=20, pady=22)
 
@@ -154,10 +156,17 @@ class WiFiScannerApp(ctk.CTk):
         return label
 
     def show_scanner(self):
+        self.current_view = "scanner"
+        self.nav_scan.configure(fg_color=("#2a5f8a", "#14354f"))
+        self.nav_history.configure(fg_color="transparent", text_color=("gray20", "gray85"))
         self.content.grid()
         self.render_networks()
 
     def show_history(self):
+        self.current_view = "history"
+        self.nav_history.configure(fg_color=("#2a5f8a", "#14354f"))
+        self.nav_scan.configure(fg_color="transparent", text_color=("gray20", "gray85"))
+        
         for child in self.network_list.winfo_children():
             child.destroy()
         ctk.CTkLabel(self.network_list, text="Recent scan history",
@@ -197,7 +206,6 @@ class WiFiScannerApp(ctk.CTk):
                 self.scan_button.configure(state="normal", text="↻  Scan now")
                 if kind == "error":
                     self.status_label.configure(text="Scan failed")
-                    messagebox.showerror("Wi-Fi scan failed", payload, parent=self)
                     continue
                 now = datetime.now()
                 new_ssids = {n["ssid"] for n in payload}
@@ -206,12 +214,12 @@ class WiFiScannerApp(ctk.CTk):
                 self.networks = payload
                 self.last_scan_time = now
                 record_scan(payload)
-                for net in payload:
-                    self.signal_history.setdefault(net["ssid"], []).append(net["signal"])
-                    self.signal_history[net["ssid"]] = self.signal_history[net["ssid"]][-30:]
-                self._update_stats()
-                self.render_networks()
-                self.updated_label.configure(text=f"Updated {now.strftime('%H:%M:%S')}")
+                
+                if self.current_view == "scanner":
+                    self._update_stats()
+                    self.render_networks()
+                    self.updated_label.configure(text=f"Updated {now.strftime('%H:%M:%S')}")
+                    
                 self.status_label.configure(
                     text=f"{len(payload)} networks detected" +
                          (f" · {len(appeared)} new" if appeared else ""))
@@ -227,7 +235,7 @@ class WiFiScannerApp(ctk.CTk):
         self.stat_best.configure(text=f"{best['signal']}%" if best else "—")
 
     def render_networks(self):
-        if not hasattr(self, "network_list"):
+        if not hasattr(self, "network_list") or self.current_view != "scanner":
             return
         for child in self.network_list.winfo_children():
             child.destroy()
@@ -263,7 +271,7 @@ class WiFiScannerApp(ctk.CTk):
         card.pack(fill="x", padx=7, pady=5)
         card.grid_columnconfigure(1, weight=1)
         signal = net["signal"]
-        color = "#35b779" if signal >= 65 else "#e2a93b" if signal >= 35 else "#df665e"
+        color = "#1a7a4a" if signal >= 65 else "#8a6d1e" if signal >= 35 else "#8c3a32"
         ctk.CTkLabel(card, text="●", text_color=color,
                      font=ctk.CTkFont(size=22)).grid(row=0, column=0, rowspan=2, padx=(14, 8), pady=10)
         title = net["ssid"] + ("   ✓ Connected" if net["active"] else "")
@@ -311,6 +319,6 @@ class WiFiScannerApp(ctk.CTk):
         self.render_networks()
 
     def _auto_refresh_tick(self):
-        if self.auto_refresh and not self.scanning:
+        if self.auto_refresh and not self.scanning and self.current_view == "scanner":
             self.start_scan(rescan=False)
         self.after(self.refresh_seconds * 1000, self._auto_refresh_tick)
