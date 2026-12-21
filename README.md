@@ -1,141 +1,126 @@
-# NetScope — Wi-Fi Scanner for Linux
+NetScope — Wi‑Fi Scanner for Linux
 
-A CustomTkinter desktop application that displays nearby Wi-Fi networks using NetworkManager's `nmcli`.
+A CustomTkinter desktop application that shows nearby Wi‑Fi networks using NetworkManager’s nmcli.
+All heavy work runs in background threads, UI redraws are throttled, and the scan‑history tab no longer stalls the UI when you switch to it.
 
-## 📸 Screenshots
+📸 Screenshots
+Main Dashboard (Dark Theme)
 
-### Main Dashboard
-![NETSCOPE Wi-Fi Scanner](screenshot/NETSCOPE-Wi‑Fi-Scanner-Dashboard.png)
+![Dark Theme Dashboard of Wifi Scanner](screenshot/Dark_Theme_Dashboard.jpg)
 
-## Features
+Main Dashboard (Light Theme)
 
-- Periodically scans nearby visible Wi-Fi networks.
-- Shows SSID, signal percentage, signal quality, security, band, channel and access-point count.
-- Shows detailed BSSID/access-point information and current connection metadata.
-- Search by network name or BSSID; filter by 2.4/5/6 GHz and secured/open networks.
-- Sort by signal or name.
-- Signal history in memory during the current session.
-- Persistent scan snapshots in `~/.local/share/wifi-scanner/history.json`.
-- Export current results to CSV or JSON.
-- Light, dark and system appearance modes.
-- Create a Wi-Fi QR image using a password entered by the user.
+![Light Theme Dashboard of Wifi Scanner](screenshot/Light_Theme_Dashboard.jpg)
 
-## Privacy and scope
+Scan History
 
-This is a passive nearby-network discovery tool. It does not attempt to connect to networks, capture traffic, deauthenticate clients, crack passwords, or audit access points. For safety, it does not read passwords stored by NetworkManager. QR codes for secured networks are generated only from a password the user explicitly types.
+![Scan History of Wifi Scanner](screenshot/Scan_History.jpg)
 
-Only scan networks in environments where you are allowed to do so. Network names, BSSIDs and signal measurements can reveal information about nearby devices and locations; handle exported files accordingly.
+Features
+Passive discovery – reads nmcli output, never connects to networks.
+Periodic scans with configurable interval (default 8 s).
+Signal quality (Excellent → Very weak) and band (2.4 GHz, 5 GHz, 6 GHz).
+Detailed per‑network view – BSSID, channel, rate, encryption summary, current connection info.
+Search & filter – by SSID/BSSID, 2.4 / 5 / 6 GHz, secured/open.
+Sorting – by signal strength or name.
+Signal history – keeps the last 30 seconds of signal readings in memory.
+Persistent snapshots – ~/.local/share/wifi-scanner/history.json stores up to 500 recent scans.
+Export – CSV or JSON of the current scan.
+QR code – generate a Wi‑Fi QR image from a password you type.
+Dark theme – custom “even darker” palette for a more comfortable night‑time experience.
+Non‑blocking UI – UI updates are done on the main thread; background threads only queue results.
+Tab‑aware auto‑refresh – scanning pauses while you view the Scan history tab, eliminating UI lag.
+Privacy & Scope
 
-## Requirements
+NetScope is a passive discovery tool. It does not:
 
-- Ubuntu Linux (or another Linux desktop using NetworkManager)
-- Python 3.10+
-- NetworkManager and `nmcli`
-- A working Wi-Fi adapter
-- Tk support for Python (Ubuntu package `python3-tk`)
+Attempt to connect to any network.
+Capture or analyse Wi‑Fi traffic.
+Deauthenticate clients or perform any kind of “cracking”.
+Read passwords stored by NetworkManager.
 
-## Installation
+It does:
 
-```bash
+Show network names, BSSIDs, signal levels, and security type.
+Export the current scan to CSV/JSON (contains only the data shown in the UI).
+Generate a QR code only from a password you manually type.
+
+Use it only in environments where you have permission to scan Wi‑Fi networks.
+
+Requirements
+Item	Minimum version
+OS	Ubuntu 22.04 or newer (any Linux with NetworkManager)
+Python	3.10+
+NetworkManager (nmcli)	installed and running
+Tkinter	python3-tk (Ubuntu package)
+QR code support	optional – qrcode[pil] (installed via requirements.txt)
+Installation
+bash
+# 1️⃣ System packages
 sudo apt update
 sudo apt install -y network-manager python3-tk python3-venv
-```
 
-From the project directory:
+# 2️⃣ Verify NetworkManager is active
+sudo systemctl enable --now NetworkManager
 
-```bash
+# 3️⃣ Clone / copy the project folder (replace <repo-url> with your actual repo)
+git clone <repo-url>
+cd wifi-scanner
+
+# 4️⃣ Set up a virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
+
+# 5️⃣ Install Python dependencies
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-```
 
-If the NetworkManager service is not running:
+Note: The qrcode[pil] extra is included in requirements.txt. If you only need the scanner (no QR feature), you can skip installing it, but the app will still work.
 
-```bash
-sudo systemctl enable --now NetworkManager
-```
+How It Works
+core/scanner.py
+Calls nmcli (dev wifi list) and parses the terse output.
+Uses a 4‑second throttle so rapid consecutive scans don’t hammer the driver.
+Returns a list of dictionaries (SSID, signal, security, …).
+core/history.py
+Writes each scan to history.json asynchronously in a background thread, so the UI never blocks on disk I/O.
+Caps the file at the most recent 500 snapshots.
+ui/main_window.py
+Main UI built with CustomTkinter.
+Tracks the active view (scanner vs. history) – auto‑refresh pauses while the history tab is visible.
+Background thread (_process_queue) receives scan results from the worker thread and updates the list, stats, and signal‑history cache only when the scanner view is active.
+Optimised colour palette for a darker experience (window background 
+#0b0d10, button highlights 
+#2a5f8a, signal indicators 
+#1a7a4a, 
+#8a6d1e, 
+#8c3a32).
+utils/exporter.py – CSV/JSON writers.
+utils/qr_generator.py – builds a standard Wi‑Fi QR payload and saves a PNG.
+ui/details_window.py – per‑network detail window with QR creation.
+main.py – launches the WiFiScannerApp.
+How to Use
+Start the app
+bash
+   python main.py
+Live scanner – click ↻ Scan now or let the auto‑refresh run (default 8 s).
+Scan history – click ◷ Scan history. While this tab is open the background scan thread is paused, so you can browse history without UI stutter. Switch back to Live scanner to resume scanning.
+Search / filter – type in the search box, choose a band or security filter, and pick a sort mode (Signal or Name).
+Details – press Details on any row to open a richer view; you can also create a QR code by entering the password and pressing Save QR image.
+Export – use Export CSV or Export JSON to save the current scan.
+Appearance – use the Theme switch in the sidebar to toggle Dark / Light / System. The “even darker” dark theme is the default.
+Troubleshooting
+Symptom	Likely cause	Fix
+nmcli was not found	NetworkManager not installed or not in $PATH	sudo apt install network-manager
+No networks appear	Wi‑Fi disabled, airplane mode, or driver restriction	nmcli radio wifi → enable; check hardware switch
+Scan fails with “NetworkManager command failed”	nmcli returns an error (e.g., no wireless device)	Verify nmcli device status; ensure the adapter is present and not blocked
+UI lags when switching to Scan history	Background scan thread still running	Ensure you are using the updated main_window.py (tab‑aware auto‑refresh).
+QR generation error “Install the QR dependency …”	qrcode[pil] not installed	Activate the venv and run pip install 'qrcode[pil]'
+History file not updating	Permissions issue on ~/.local/share/wifi-scanner/	Ensure the directory exists and is writable: mkdir -p ~/.local/share/wifi-scanner && chmod 755 ~/.local/share/wifi-scanner
+Notes
+Signal estimates – values come from NetworkManager; they are not calibrated to a specific dBm scale.
+Multiple APs with same SSID – the UI groups them; the “best” AP (strongest signal or currently connected) is shown in the summary.
+History file – stored locally; you can delete it to start fresh: rm ~/.local/share/wifi-scanner/history.json.
+Auto‑refresh interval – adjust via the Refresh interval dropdown in the sidebar (5 s, 8 s, 15 s, 30 s).
 
-Check that `nmcli` can see the wireless adapter:
-
-```bash
-nmcli radio wifi
-nmcli device status
-nmcli device wifi list
-```
-
-Run:
-
-```bash
-python main.py
-```
-
-## Project structure
-
-```text
-wifi-scanner/
-├── main.py
-├── requirements.txt
-├── README.md
-├── core/
-│   ├── __init__.py
-│   ├── scanner.py
-│   └── history.py
-├── ui/
-│   ├── __init__.py
-│   ├── main_window.py
-│   └── details_window.py
-└── utils/
-    ├── __init__.py
-    ├── exporter.py
-    └── qr_generator.py
-```
-
-## How it works
-
-1. `core/scanner.py` calls `nmcli` to read the scan results supplied by NetworkManager.
-2. Scanning runs in a worker thread so the UI does not freeze.
-3. The main thread receives results through a thread-safe queue and updates CustomTkinter widgets.
-4. `core/history.py` stores timestamped snapshots locally.
-5. `utils/exporter.py` writes the current scan to CSV or JSON.
-6. `utils/qr_generator.py` builds a standard Wi-Fi QR payload and saves a PNG.
-7. `ui/details_window.py` displays per-network details and QR creation.
-8. `ui/main_window.py` builds the dashboard, filters, statistics and refresh controls.
-
-## Troubleshooting
-
-### `nmcli was not found`
-Install NetworkManager:
-
-```bash
-sudo apt install network-manager
-```
-
-### No networks appear
-- Confirm Wi-Fi is enabled: `nmcli radio wifi`.
-- Check the adapter: `nmcli device status`.
-- Check airplane mode and hardware Wi-Fi switch.
-- Try `nmcli device wifi rescan` and then `nmcli device wifi list`.
-- Some drivers or managed devices restrict scanning.
-
-### `No Wi-Fi device found` / permission or service issue
-Check NetworkManager:
-
-```bash
-systemctl status NetworkManager
-```
-
-Do not run the whole application with `sudo` as a first workaround. Running desktop GUI apps as root can create display and file-permission problems.
-
-### QR dependency missing
-Activate the virtual environment and run:
-
-```bash
-pip install 'qrcode[pil]'
-```
-
-## Notes
-
-- Signal values are driver/NetworkManager estimates, not calibrated measurements.
-- The scanner groups multiple access points with the same SSID and displays the strongest/connected one as the summary.
-- History is stored locally and capped at the latest 500 scan snapshots.
+Enjoy a faster, smoother, and darker Wi‑Fi scanner! If you have suggestions or find a bug, feel free to open an issue or submit a pull request. Happy scanning! 
