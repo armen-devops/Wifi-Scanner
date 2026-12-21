@@ -1,19 +1,15 @@
 import json
+import threading
 from datetime import datetime
 from pathlib import Path
 
 DATA_DIR = Path.home() / ".local" / "share" / "wifi-scanner"
 HISTORY_FILE = DATA_DIR / "history.json"
+_history_lock = threading.Lock()
 
 
 def record_scan(networks):
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.now().isoformat(timespec="seconds")
-    try:
-        history = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
-        history = []
-
     snapshot = {
         "timestamp": timestamp,
         "networks": [
@@ -22,18 +18,31 @@ def record_scan(networks):
             for n in networks
         ],
     }
-    history.append(snapshot)
-    # Keep the file bounded while retaining useful recent history.
-    HISTORY_FILE.write_text(json.dumps(history[-500:], indent=2), encoding="utf-8")
+
+    def _write_async():
+        with _history_lock:
+            try:
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                try:
+                    history = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
+                except (FileNotFoundError, json.JSONDecodeError):
+                    history = []
+                history.append(snapshot)
+                HISTORY_FILE.write_text(json.dumps(history[-500:], indent=2), encoding="utf-8")
+            except Exception:
+                pass
+
+    threading.Thread(target=_write_async, daemon=True).start()
     return snapshot
 
 
 def load_history(limit=100):
-    try:
-        data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
-        return data[-limit:]
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+    with _history_lock:
+        try:
+            data = json.loads(HISTORY_FILE.read_text(encoding="utf-8"))
+            return data[-limit:]
+        except (FileNotFoundError, json.JSONDecodeError):
+            return []
 
 
 def _band(freq):

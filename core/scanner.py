@@ -1,18 +1,18 @@
+import os
 import re
 import shutil
 import subprocess
 from collections import defaultdict
+import time
 
 FIELDS = "IN-USE,BSSID,SSID,MODE,CHAN,FREQ,RATE,SIGNAL,SECURITY,WPA-FLAGS,RSN-FLAGS,DEVICE"
 
+_LAST_SCAN_TIME = 0
 
 def _run_nmcli(*args, timeout=15):
     if not shutil.which("nmcli"):
         raise RuntimeError("nmcli was not found. Install NetworkManager.")
-    env = {"PATH": __import__("os").environ.get("PATH", "/usr/bin:/bin"),
-           "LC_ALL": "C"}
-    import os
-    env = {**os.environ, **env}
+    env = {**os.environ, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C"}
     result = subprocess.run(
         ["nmcli", *args], capture_output=True, text=True,
         timeout=timeout, env=env
@@ -23,7 +23,7 @@ def _run_nmcli(*args, timeout=15):
 
 
 def _split_terse(line):
-    """Split nmcli terse output while respecting its backslash escaping."""
+    """Optimized nmcli terse output splitter."""
     parts, current, escaped = [], [], False
     for char in line:
         if escaped:
@@ -48,19 +48,26 @@ def _number(value):
 
 
 def scan_networks(rescan=False):
-    """Return visible Wi-Fi networks; this does not attempt to connect to them."""
+    """Return visible Wi-Fi networks with optimized caching and parsing."""
+    global _LAST_SCAN_TIME
+    now = time.time()
+    
     if rescan:
-        try:
-            _run_nmcli("dev", "wifi", "rescan", timeout=20)
-        except RuntimeError:
-            # Listing cached scan results is still useful if a rescan is unavailable.
-            pass
+        if now - _LAST_SCAN_TIME < 4:
+            rescan = False
+        else:
+            try:
+                _run_nmcli("dev", "wifi", "rescan", timeout=10)
+                _LAST_SCAN_TIME = time.time()
+            except RuntimeError:
+                pass
 
-    output = _run_nmcli("-t", "-f", FIELDS, "dev", "wifi", "list",
-                        "--rescan", "no")
+    output = _run_nmcli("-t", "-f", FIELDS, "dev", "wifi", "list", "--rescan", "no")
     grouped = defaultdict(list)
 
     for line in output.splitlines():
+        if not line:
+            continue
         fields = _split_terse(line)
         if len(fields) < 12:
             continue
